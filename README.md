@@ -1,3 +1,8 @@
+> **LineageOS 22.2 适配状态：基础源码清单可同步，redroid / Rockchip 移植尚未完成。**
+> 22.2 清单没有加载 redroid 和 Rockchip 项目，当前不能构建或运行本项目的容器镜像；以下完整编译和部署步骤适用于 19.1。
+>
+> 在 Linux 构建主机安装 Git LFS、repo 所需依赖后，可执行 `./repo_redroid_lineage-22.2_rk.sh` 同步基础源码到 `redroid-lineage-22.2/`。该脚本接受可选的 manifest 仓库 URL。后续还需要移植 Android 15 的 redroid 设备产品、框架修改和 RK3588 图形及媒体 HAL，并完成构建和真机验证。详见 [22.2 manifest 说明](https://github.com/ShikinChen/redroid_lineage_rockchip_manifest/tree/redroid-lineage-22.2)。
+
 ### 基于 lineage-19.1 结合[redroid](https://github.com/redroid-rockchip)和[remote-android](https://github.com/remote-android)进行移植到香橙派 Pi 5 Max,理论上只要是 rk3588 芯片的板子都可以运行
 
 ### 开发环境
