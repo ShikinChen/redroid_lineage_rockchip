@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+    <remote name="redroid-upstream" fetch="https://github.com/remote-android/" />
+
+    <project path="device/redroid" name="device_redroid" remote="redroid-upstream" groups="redroid-22.2"
+             revision="9248d0ee4e28241243c241d8e43faa707b13376e" upstream="refs/heads/redroid-15.0.0" />
+    <project path="device/redroid-prebuilts" name="device_redroid-prebuilts" remote="redroid-upstream" groups="redroid-22.2"
+             revision="6248d6a71db7222d1b1c4545b90e3850dffca55f" upstream="refs/heads/master" clone-depth="1" />
+    <project path="hardware/redroid/c2" name="redroid-c2" remote="redroid-upstream" groups="redroid-22.2"
+             revision="98c7c28bb134ea05e020fc29440c809672b6eb3e" upstream="refs/heads/master" />
+    <project path="hardware/redroid/omx" name="redroid-omx" remote="redroid-upstream" groups="redroid-22.2"
+             revision="c1917368fdc999f67574d070488245d357d06dd7" upstream="refs/heads/master" />
+    <project path="vendor/redroid" name="vendor_redroid" remote="redroid-upstream" groups="redroid-22.2"
+             revision="1686c1825c146891d06004e35e7c362b58d3f1bc" upstream="refs/heads/master" />
+    <project path="tools/redroid-patches" name="redroid-patches" remote="redroid-upstream" groups="redroid-22.2"
+             revision="a5c70c0dd89c12b5027c902ab4182f31d38f3bb7" upstream="refs/heads/master" />
+</manifest>

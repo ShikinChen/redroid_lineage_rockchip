@@ -1,24 +1,53 @@
 #!/bin/bash
-SHELL_PATH=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-
-BRANCH=redroid-lineage-19.1
-
-PRODUCT=$1
-
-if [ ! -n "$PRODUCT" ]; then
-    PRODUCT=lineage_redroid_arm64
+set -euo pipefail
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+branch=redroid-lineage-22.2
+archive="$script_dir/redroid-lineage-22.2.tar.xz"
+if [[ ${1:-} == --19.1 ]]; then
+    shift
+    branch=redroid-lineage-19.1
+    archive="$script_dir/redroid-lineage.tar.xz"
 fi
 
-source $SHELL_PATH/envsetup.sh ${BRANCH}
+device=${1:-redroid_arm64}
+if [[ "$branch" == redroid-lineage-19.1 && $# -eq 0 ]]; then
+    device=lineage_redroid_arm64
+fi
+out_dir=${OUT_DIR:-out}
+if [[ "$out_dir" != /* ]]; then
+    out_dir="$script_dir/$branch/$out_dir"
+fi
+image_dir="$out_dir/target/product/$device"
+for partition in system vendor; do
+    if [[ ! -s "$image_dir/$partition.img" ]]; then
+        printf '缺少构建产物：%s\n' "$image_dir/$partition.img" >&2
+        exit 1
+    fi
+done
 
-cd $AOSP_PATH/out/target/product/${PRODUCT}
+mount_dir=$(mktemp -d)
+archive_temp=
+cleanup() {
+    for partition in vendor system; do
+        if mountpoint -q "$mount_dir/$partition"; then
+            sudo umount "$mount_dir/$partition"
+        fi
+    done
+    if [[ -n "$archive_temp" ]]; then
+        unlink "$archive_temp"
+    fi
+    rmdir "$mount_dir"/{system,vendor} "$mount_dir"
+}
+trap cleanup EXIT
+mkdir "$mount_dir"/{system,vendor}
+archive_temp=$(mktemp "$archive.XXXXXX")
 
-sudo mount system.img system -o ro
-sudo mount vendor.img vendor -o ro
-
-sudo tar --xattrs -I "xz -zT0" -vcf ${SHELL_PATH}/redroid-lineage.tar.xz vendor -C system --exclude="./vendor" .
-sudo umount system vendor
-
-sudo chmod 666 ${SHELL_PATH}/redroid-lineage.tar.xz vendor
-sudo chmod 777 -R $AOSP_PATH/out
-cd -
+for partition in system vendor; do
+    sudo mount -o loop,ro,noload "$image_dir/$partition.img" "$mount_dir/$partition"
+done
+sudo tar --numeric-owner --xattrs --xattrs-include='*' --xattrs-exclude='security.selinux' -cf - \
+    -C "$mount_dir" vendor --exclude='./vendor' -C "$mount_dir/system" . |
+    xz -T"${REDROID_PACK_JOBS:-4}" -c > "$archive_temp"
+mv -f -- "$archive_temp" "$archive"
+archive_temp=
+printf '%s\n' "$archive"

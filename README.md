@@ -1,7 +1,34 @@
-> **LineageOS 22.2 适配状态：基础源码清单可同步，redroid / Rockchip 移植尚未完成。**
-> 22.2 清单没有加载 redroid 和 Rockchip 项目，当前不能构建或运行本项目的容器镜像；以下完整编译和部署步骤适用于 19.1。
->
-> 在 Linux 构建主机安装 Git LFS、repo 所需依赖后，可执行 `./repo_redroid_lineage-22.2_rk.sh` 同步基础源码到 `redroid-lineage-22.2/`。该脚本接受可选的 manifest 仓库 URL。后续还需要移植 Android 15 的 redroid 设备产品、框架修改和 RK3588 图形及媒体 HAL，并完成构建和真机验证。详见 [22.2 manifest 说明](https://github.com/ShikinChen/redroid_lineage_rockchip_manifest/tree/redroid-lineage-22.2)。
+## LineageOS 22.2（Android 15）
+
+在 Linux 构建主机上先同步基础源码，再构建 arm64 容器的系统和 vendor 分区。构建入口会补拉固定版本的 redroid 依赖，应用 Android 15 容器补丁，并选择 `lineage_redroid_arm64-bp1a-userdebug`。
+
+```sh
+./repo_redroid_lineage-22.2_rk.sh
+./build_lineage_redroid_arm64.sh
+```
+
+第二条命令可直接用于已同步基础源码的工作区。构建并行任务数用 `REDROID_BUILD_JOBS` 设置，默认 8。成功产物位于 `redroid-lineage-22.2/out/target/product/redroid_arm64/`。
+
+```sh
+./tar_lineage_redroid_arm64.sh
+./build_lineage_redroid_arm64_image.sh
+```
+
+在支持 Binder 和 BinderFS 的 RK3588 arm64 Linux 宿主导入或加载 `redroid-lineage:22.2` 后，用 `./start_redroid-lineage.sh` 启动容器。默认使用软件渲染，ADB 监听宿主的 `127.0.0.1:5555`。可用 `REDROID_ADB_BIND` 指定监听地址。
+
+Mali-G610 硬件渲染需要宿主提供由 Panthor 驱动的 `/dev/dri/renderD*`。22.2 manifest 的 `rk3588-mali` 组包含固定版本的 Android 15 Mesa、libdrm 和 Rockchip Linux 5.10 的 Panthor 回移源码。回移源码位于 `kernel/rockchip/panthor-linux5.10`，供单独移植到宿主内核使用。当前使用 `/dev/mali0` 的主机需要先换用匹配的 Panthor 内核及固件。
+
+用源码树中的 Mesa 编译 Android 驱动，再从相同的容器归档生成独立镜像。构建需要 Android NDK（含 API 35）、Meson、Ninja、pkg-config、patchelf，以及 Mesa 所需的 Python Mako、Flex、Bison 和 glslangValidator。
+
+```sh
+ANDROID_NDK_HOME=/path/to/android-ndk bash port/lineage-22.2/build-panthor.sh
+./build_lineage_redroid_arm64_image.sh --panthor
+REDROID_IMAGE=redroid-lineage:22.2-panthor REDROID_GPU_MODE=auto ./start_redroid-lineage.sh
+```
+
+使用 `auto` 时，容器在找到受支持的 render node 后才启用硬件渲染。容器启动和 GPU 渲染仍需 RK3588 真机验证，Rockchip MPP 硬件编解码 HAL 仍待移植。
+
+19.1 的构建、打包、导入和启动入口可显式传入 `--19.1`。以下为 19.1 的宿主配置和历史部署步骤。
 
 ### 基于 lineage-19.1 结合[redroid](https://github.com/redroid-rockchip)和[remote-android](https://github.com/remote-android)进行移植到香橙派 Pi 5 Max,理论上只要是 rk3588 芯片的板子都可以运行
 
@@ -169,13 +196,13 @@ sudo chmod +x ./*.sh
 ### 编译
 
 ```shell
-./build_lineage_redroid_arm64.sh
+./build_lineage_redroid_arm64.sh --19.1
 ```
 
 ### 将 system 和 vendor 镜像进行打包 redroid-lineage.tar.xz
 
 ```shell
-./tar_lineage_redroid_arm64.sh
+./tar_lineage_redroid_arm64.sh --19.1
 ```
 
 ### 在板子进行安装 docker
@@ -196,13 +223,13 @@ sudo usermod -aG docker $USER
 将 redroid-lineage.tar.xz 进行导入镜像
 
 ```shell
-./build_lineage_redroid_arm64_image.sh
+./build_lineage_redroid_arm64_image.sh --19.1
 ```
 
 运行云 android 容器
 
 ```shell
-./start_redroid-lineage.sh
+./start_redroid-lineage.sh --19.1
 ```
 
 ### 在配置好 adb 的电脑,使用 adb 进行连接,192.168.3.125 是板子 ip,需要改为实际板子的 ip

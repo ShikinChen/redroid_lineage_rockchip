@@ -7,7 +7,9 @@ if [ ! -n "$BRANCH" ]; then
     AOSP_PATH=$CURR_PATH
 fi
 
-cd $AOSP_PATH && source build/envsetup.sh
+if ! cd "$AOSP_PATH" || ! source build/envsetup.sh; then
+    return 1 2>/dev/null || exit 1
+fi
 
 unset NDK_ROOT
 unset SDK_ROOT

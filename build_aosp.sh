@@ -19,9 +19,9 @@ fi
 
 DIR_PATH=$AOSP_PATH/device/google_dev/blueline_dev/security/adb
 
-cd $AOSP_PATH
+cd "$AOSP_PATH" || exit 1
 
-source $SHELL_PATH/envsetup.sh
+source "$SHELL_PATH/envsetup.sh" "$BRANCH" || exit 1
 
 if [[ "${PRODUCT}" =~ (_x86_64|_x64) ]]; then
     breakfast ${PRODUCT} ${TAG}
@@ -32,9 +32,7 @@ else
         PRODUCT=${PRODUCT}-${TAG}
     fi
 
-    cd $AOSP_PATH/ && lunch ${PRODUCT} &&
+    cd "$AOSP_PATH" && lunch ${PRODUCT} &&
         make update-api -j${JOB} &&
         make -j${JOB}
 fi
-
-cd -
