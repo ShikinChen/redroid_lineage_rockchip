@@ -1,18 +1,33 @@
 #!/bin/bash
 set -euo pipefail
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-branch=redroid-lineage-22.2
-archive="$script_dir/redroid-lineage-22.2.tar.xz"
-if [[ ${1:-} == --19.1 ]]; then
-    shift
-    branch=redroid-lineage-19.1
-    archive="$script_dir/redroid-lineage.tar.xz"
+image=redroid-lineage:22.2
+case "${1:-}" in
+    --19.1)
+        image=redroid-lineage
+        shift
+        ;;
+    image=*|*:*)
+        image=${1#image=}
+        shift
+        ;;
+esac
+image_name=${image##*/}
+if [[ ! "$image_name" =~ ^[a-z0-9]+([._-]+[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]*)?$ ]]; then
+    printf '无效的镜像名：%s\n' "$image" >&2
+    exit 2
 fi
+archive_name=${image_name%:latest}
+archive_name=${archive_name/:/-}
+archive="$script_dir/$archive_name.tar.xz"
 
-device=${1:-redroid_arm64}
-if [[ "$branch" == redroid-lineage-19.1 && $# -eq 0 ]]; then
-    device=lineage_redroid_arm64
+branch=$archive_name
+default_device=redroid_arm64
+if [[ "$archive_name" == redroid-lineage ]]; then
+    branch=redroid-lineage-19.1
+    default_device=lineage_redroid_arm64
 fi
+device=${1:-$default_device}
 out_dir=${OUT_DIR:-out}
 if [[ "$out_dir" != /* ]]; then
     out_dir="$script_dir/$branch/$out_dir"

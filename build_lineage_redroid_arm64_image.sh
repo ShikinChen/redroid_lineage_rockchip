@@ -1,30 +1,29 @@
 #!/bin/bash
 set -euo pipefail
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-archive="$script_dir/redroid-lineage-22.2.tar.xz"
-image=redroid-lineage:22.2
-if [[ ${1:-} == --19.1 ]]; then
-    archive="$script_dir/redroid-lineage.tar.xz"
-    image=redroid-lineage
+if (( $# > 1 )); then
+    printf '用法：%s [image=镜像名[:标签]]\n' "${0##*/}" >&2
+    exit 2
 fi
-if [[ ${1:-} == --panthor ]]; then
-    driver_dir="$script_dir/redroid-lineage-22.2/out/redroid-panthor"
-    overlay="$driver_dir/image"
-    if [[ -f "$driver_dir/.lock" ]]; then
-        exec 9<"$driver_dir/.lock"
-        flock -s 9
-    fi
-    if [[ ! -f "$overlay/Dockerfile" ]]; then
-        printf '缺少 Mesa 驱动，请先运行 bash port/lineage-22.2/build-panthor.sh。\n' >&2
-        exit 1
-    fi
+image=${1:-redroid-lineage:22.2}
+case "$image" in
+    --19.1) image=redroid-lineage ;;
+    *) image=${image#image=} ;;
+esac
+image_name=${image##*/}
+if [[ ! "$image_name" =~ ^[a-z0-9]+([._-]+[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]*)?$ ]]; then
+    printf '无效的镜像名：%s\n' "$image" >&2
+    exit 2
+fi
+archive_name=${image_name%:latest}
+archive="$script_dir/${archive_name/:/-}.tar.xz"
+if [[ ! -f "$archive" || ! -r "$archive" ]]; then
+    printf '找不到可读的镜像归档：%s\n' "$archive" >&2
+    exit 1
 fi
 
 xz -dc -- "$archive" |
     docker image import --platform linux/arm64 \
         --change 'ENTRYPOINT ["/init", "androidboot.hardware=redroid"]' - "$image"
 
-if [[ ${1:-} == --panthor ]]; then
-    docker build --platform linux/arm64 -t redroid-lineage:22.2-panthor "$overlay"
-fi
 printf '镜像归档路径：%s\n' "$archive"
