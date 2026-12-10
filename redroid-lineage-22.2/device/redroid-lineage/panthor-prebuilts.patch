@@ -1,0 +1,70 @@
+diff --git a/Android.mk b/Android.mk
+index 667eea7..77503e9 100644
+--- a/Android.mk
++++ b/Android.mk
+@@ -1,6 +1,24 @@
+ 
+ LOCAL_PATH := $(call my-dir)
+ 
++redroid_panthor_enabled := $(filter lineage_redroid_arm64,$(TARGET_PRODUCT))
++redroid_panthor_src_libEGL_mesa := egl/libEGL_mesa.so
++redroid_panthor_src_libGLESv1_CM_mesa := egl/libGLESv1_CM_mesa.so
++redroid_panthor_src_libGLESv2_mesa := egl/libGLESv2_mesa.so
++redroid_panthor_src_libgallium_dri := libgallium_dri.so
++redroid_panthor_src_vulkan.panfrost := hw/vulkan.panfrost.so
++redroid_panthor_src_gralloc.gbm := hw/gralloc.gbm.so
++redroid_panthor_src_redroid_panthor_glapi := libglapi.so
++redroid_panthor_src_redroid_panthor_gbm := libgbm_mesa.so
++redroid_panthor_src_redroid_panthor_gbm_dri := gbm/dri_gbm.so
++redroid_panthor_src_redroid_panthor_gallium := libgallium_dri.so
++ifneq ($(redroid_panthor_enabled),)
++redroid_panthor_modules := libEGL_mesa libGLESv1_CM_mesa libGLESv2_mesa libgallium_dri \
++    vulkan.panfrost gralloc.gbm redroid_panthor_glapi redroid_panthor_gbm \
++    redroid_panthor_gbm_dri redroid_panthor_gallium
++include device/redroid-lineage/panthor-mesa.mk
++endif
++
+ # $(1): module name; required
+ # $(2): module stem name if non-empty
+ # $(3): source file name 
+@@ -21,10 +39,14 @@ src := $1
+ endif
+ LOCAL_MODULE_CLASS := SHARED_LIBRARIES
+ LOCAL_MODULE_TAGS := optional
++ifneq ($$(and $$(redroid_panthor_enabled),$$(redroid_panthor_src_$1)),)
++LOCAL_PREBUILT_MODULE_FILE = $$(redroid_panthor_input)/$$(if $$(LOCAL_2ND_ARCH_VAR_PREFIX),lib,lib64)/$$(redroid_panthor_src_$1)
++else
+ LOCAL_SRC_FILES_$$(TARGET_ARCH) := prebuilts/$$(TARGET_ARCH)/lib/$$(src)
+ ifneq ($$(TARGET_2ND_ARCH),)
+ LOCAL_SRC_FILES_$$(TARGET_2ND_ARCH) := prebuilts/$$(TARGET_2ND_ARCH)/lib/$$(src)
+ endif
++endif
+ #LOCAL_STRIP_MODULE := false
+ LOCAL_MODULE_SUFFIX := .so
+ LOCAL_MODULE_RELATIVE_PATH := $4
+@@ -88,6 +110,9 @@ endif
+ endif
+ dri_links := $(shell cd $(LOCAL_PATH)/prebuilts/$(TARGET_ARCH)/lib/dri && find * -name '*_dri.so' -type l)
+ drv_links := $(shell cd $(LOCAL_PATH)/prebuilts/$(TARGET_ARCH)/lib/dri && find * -name '*_drv_video.so' -type l)
++ifneq ($(redroid_panthor_enabled),)
++dri_links := panfrost_dri.so panthor_dri.so
++endif
+ $(eval $(call define-redroid-prebuilt-lib,libgallium_dri,,dri/libgallium_dri.so,dri,$(dri_links)))
+ $(eval $(call define-redroid-prebuilt-lib,libgallium_drv_video,,dri/libgallium_drv_video.so,dri,$(drv_links)))
+ 
+@@ -121,6 +146,15 @@ $(foreach lib,$(llvm_libs),\
+     $(eval $(call define-redroid-prebuilt-lib,$(lib),,$(lib).so)))
+ 
+ 
++# Panthor Mesa dependencies used by the EGL, DRI and GBM modules.
++ifneq ($(redroid_panthor_enabled),)
++$(eval $(call define-redroid-prebuilt-lib,redroid_panthor_glapi,libglapi.so))
++$(eval $(call define-redroid-prebuilt-lib,redroid_panthor_gallium,libgallium_dri.so))
++$(eval $(call define-redroid-prebuilt-lib,redroid_panthor_gbm,libgbm_mesa.so))
++$(eval $(call define-redroid-prebuilt-lib,redroid_panthor_gbm_dri,dri_gbm.so,,gbm))
++endif
++
++
+ # GLES
+ libs := libEGL_mesa libGLESv1_CM_mesa libGLESv2_mesa
+ $(foreach lib,$(libs),\

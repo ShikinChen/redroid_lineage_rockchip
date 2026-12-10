@@ -1,0 +1,92 @@
+diff --git a/gpu_config.sh b/gpu_config.sh
+--- a/gpu_config.sh
++++ b/gpu_config.sh
+@@ -19,7 +19,7 @@
+         msm_drm)
+             setprop ro.hardware.vulkan freedreno
+             ;;
+-        panfrost)
++        panfrost|panthor)
+             setprop ro.hardware.vulkan panfrost
+             ;;
+         *)
+@@ -28,36 +28,49 @@
+     esac
+ }
+ 
++render_driver() {
++    render_node=${1##*/}
++    driver_path=$(readlink "/sys/class/drm/$render_node/device/driver")
++    if [ -n "$driver_path" ]; then
++        echo "${driver_path##*/}"
++    else
++        cut -d' ' -f1 "/sys/kernel/debug/dri/${render_node#renderD}/name" 2>/dev/null
++    fi
++}
++
++render_driver_available() {
++    if [ "$1" = panthor ]; then
++        # The upstream redroid prebuilts can lag Mesa's Panthor support.
++        grep -aq panthor /vendor/lib64/dri/panfrost_dri.so
++    fi
++}
++
+ setup_render_node() {
+     node=$(getprop ro.boot.redroid_gpu_node)
+     if [ -n "$node" ]; then
++        [ -c "$node" ] || return 1
++        driver=$(render_driver "$node")
++        render_driver_available "$driver" || return 1
+         echo "force render node: $node"
+-
+         setprop gralloc.gbm.device "$node"
+         chmod 666 "$node"
+-
+-        # setup vulkan
+-        driver=$(cut -d' ' -f1 "/sys/kernel/debug/dri/${node#/dev/dri/renderD}/name")
+         setup_vulkan "$driver"
+         return 0
+     fi
+ 
+-    cd /sys/kernel/debug/dri || exit
+-    for d in * ; do
+-        if [ "$d" -ge "128" ]; then
+-            driver="$(cut -d' ' -f1 "$d/name")"
+-            echo "DRI node exists, driver: $driver"
+-            setup_vulkan "$driver"
+-            case $driver in
+-                i915|amdgpu|nouveau|virtio_gpu|v3d|vc4|msm_drm|panfrost)
+-                    node="/dev/dri/renderD$d"
+-                    echo "use render node: $node"
+-                    setprop gralloc.gbm.device "$node"
+-                    chmod 666 "$node"
+-                    return 0
+-                    ;;
+-            esac
+-        fi
++    for node in /dev/dri/renderD*; do
++        [ -c "$node" ] || continue
++        driver=$(render_driver "$node")
++        render_driver_available "$driver" || continue
++        case "$driver" in
++            i915|amdgpu|nouveau|virtio_gpu|v3d|vc4|msm_drm|panfrost|panthor)
++                echo "use render node: $node ($driver)"
++                setprop gralloc.gbm.device "$node"
++                chmod 666 "$node"
++                setup_vulkan "$driver"
++                return 0
++                ;;
++        esac
+     done
+ 
+     echo "NO qualified render node found"
+@@ -100,8 +113,7 @@
+ 
+     mode=$(getprop ro.boot.redroid_gpu_mode guest)
+     if [ "$mode" = "host" ]; then
+-        setup_render_node
+-        gpu_setup_host
++        setup_render_node && gpu_setup_host
+     elif [ "$mode" = "guest" ]; then
+         gpu_setup_guest
+     elif [ "$mode" = "auto" ]; then

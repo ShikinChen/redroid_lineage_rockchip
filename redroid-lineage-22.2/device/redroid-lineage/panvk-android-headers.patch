@@ -1,0 +1,14 @@
+diff --git a/src/panfrost/vulkan/panvk_android.c b/src/panfrost/vulkan/panvk_android.c
+--- a/src/panfrost/vulkan/panvk_android.c
++++ b/src/panfrost/vulkan/panvk_android.c
+@@ -7,8 +7,10 @@
+ 
+ #include <hardware/hardware.h>
+ #include <hardware/hwvulkan.h>
++#include <stdlib.h>
+ #include <vulkan/vk_icd.h>
+ 
++#include "panvk_entrypoints.h"
+ #include "util/log.h"
+ 
+ static int panvk_hal_open(const struct hw_module_t *mod, const char *id,
