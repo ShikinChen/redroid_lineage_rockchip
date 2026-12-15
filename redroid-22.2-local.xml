@@ -1,0 +1,5 @@
+<manifest>
+  <!-- The outer repository owns device/redroid-lineage. -->
+  <remove-project name="device_redroid_lineage" optional="true" />
+  <remove-project name="panthor-linux5.10" optional="true" />
+</manifest>
