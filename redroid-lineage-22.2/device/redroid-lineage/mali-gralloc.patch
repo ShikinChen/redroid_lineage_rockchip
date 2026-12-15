@@ -1,0 +1,41 @@
+diff --git a/redroid.mk b/redroid.mk
+index 7e6c7d2..a0b0826 100644
+--- a/redroid.mk
++++ b/redroid.mk
+@@ -76,9 +76,6 @@ PRODUCT_PACKAGES += \
+     android.hardware.audio.effect@7.0-impl \
+     android.hardware.drm@1.4-service-lazy.clearkey \
+     android.hardware.gatekeeper@1.0-service.software \
+-    android.hardware.graphics.allocator@2.0-service \
+-    android.hardware.graphics.allocator@2.0-impl \
+-    android.hardware.graphics.mapper@2.0-impl-2.1 \
+     android.hardware.graphics.composer@2.1-service \
+     android.hardware.graphics.composer@2.1-impl \
+     android.hardware.health-service.example \
+@@ -132,3 +129,13 @@ $(call inherit-product-if-exists, product.mk)
+ $(call inherit-product, vendor/redroid/vendor.mk)
+ 
+ $(call inherit-product, device/redroid-prebuilts/prebuilts.mk)
++
++ifeq ($(TARGET_PRODUCT),lineage_redroid_mali)
++PRODUCT_SOONG_NAMESPACES += device/redroid-lineage/mali-gralloc
++PRODUCT_PACKAGES += android.hardware.graphics.allocator@4.0-service android.hardware.graphics.mapper@4.0-impl-bifrost
++else
++PRODUCT_PACKAGES += \
++    android.hardware.graphics.allocator@2.0-service \
++    android.hardware.graphics.allocator@2.0-impl \
++    android.hardware.graphics.mapper@2.0-impl-2.1
++endif
+diff --git a/redroid_arm64/BoardConfig.mk b/redroid_arm64/BoardConfig.mk
+index de0f1ea..2a79764 100644
+--- a/redroid_arm64/BoardConfig.mk
++++ b/redroid_arm64/BoardConfig.mk
+@@ -19,4 +19,8 @@ BOARD_VENDORIMAGE_PARTITION_RESERVED_SIZE := 16777216
+ BOARD_SYSTEMIMAGE_PARTITION_RESERVED_SIZE := 16777216
+ 
+ DEVICE_MANIFEST_FILE += device/redroid/manifest.xml
++ifeq ($(TARGET_PRODUCT),lineage_redroid_mali)
++TARGET_BOARD_PLATFORM := rk3588
++DEVICE_MANIFEST_FILE += device/redroid-lineage/mali-manifest.xml
++endif
+ 

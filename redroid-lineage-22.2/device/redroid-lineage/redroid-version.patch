@@ -1,0 +1,13 @@
+diff --git a/config/version.mk b/config/version.mk
+index a142fdb2..eeb70a6d 100644
+--- a/config/version.mk
++++ b/config/version.mk
+@@ -29,7 +29,7 @@ ifeq ($(LINEAGE_BUILDTYPE), UNOFFICIAL)
+     endif
+ endif
+ 
+-LINEAGE_VERSION_SUFFIX := $(LINEAGE_BUILD_DATE)-$(LINEAGE_BUILDTYPE)$(LINEAGE_EXTRAVERSION)-$(LINEAGE_BUILD)
++LINEAGE_VERSION_SUFFIX := $(LINEAGE_BUILD_DATE)-$(LINEAGE_BUILDTYPE)$(LINEAGE_EXTRAVERSION)-$(patsubst redroid_mali,redroid,$(LINEAGE_BUILD))
+ 
+ # Internal version
+ LINEAGE_VERSION := $(PRODUCT_VERSION_MAJOR).$(PRODUCT_VERSION_MINOR)-$(LINEAGE_VERSION_SUFFIX)

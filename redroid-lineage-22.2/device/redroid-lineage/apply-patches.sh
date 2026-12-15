@@ -25,13 +25,12 @@ while IFS= read -r -d '' project; do
     change_file="$temp_dir/changes-$patch_number.patch"
     GIT_INDEX_FILE="$index_file" git -C "$project_dir" read-tree HEAD
 
-    if [[ "$project" == vendor/redroid ]]; then
-        patches=("$port_dir/panthor-render-node.patch")
-    elif [[ "$project" == device/redroid-prebuilts ]]; then
-        patches=("$port_dir/panthor-prebuilts.patch")
-    else
-        patches=("$patch_dir/$project"/*.patch)
-    fi
+    case "$project" in
+        vendor/redroid) patches=("$port_dir/mali-gpu.patch") ;;
+        device/redroid) patches=("$port_dir/mali-gralloc.patch") ;;
+        vendor/lineage) patches=("$port_dir/redroid-version.patch") ;;
+        *) patches=("$patch_dir/$project"/*.patch) ;;
+    esac
     for patch in "${patches[@]}"; do
         if [[ "$project" == packages/modules/Connectivity && "${patch##*/}" == 0001-fix-booting.patch ]]; then
             patch="$port_dir/connectivity-boot.patch"
@@ -52,7 +51,7 @@ while IFS= read -r -d '' project; do
 done < <({
     cd "$patch_dir"
     find . -type f -name '*.patch' -printf '%h\0' | sed -z 's#^\./##'
-    printf '%s\0' device/redroid-prebuilts vendor/redroid
+    printf '%s\0' device/redroid vendor/redroid vendor/lineage
 } | sort -zu)
 
 for index in "${!projects[@]}"; do
