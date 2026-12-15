@@ -7,6 +7,32 @@ if [ ! -n "$BRANCH" ]; then
     AOSP_PATH=$SHELL_PATH
 fi
 
+if [[ "$BRANCH" == redroid-lineage-22.2 ]]; then
+    DEVICE_PATH="$AOSP_PATH/device/redroid-lineage"
+    if [[ ! -x "$AOSP_PATH/repo" || ! -f "$AOSP_PATH/build/envsetup.sh" ]]; then
+        printf '缺少 LineageOS 22.2 源码，请先运行 ./repo_redroid_lineage-22.2_rk.sh。\n' >&2
+        exit 1
+    fi
+    if [[ ! -f "$DEVICE_PATH/prepare.sh" ]]; then
+        printf '缺少 LineageOS 22.2 的 Redroid 设备配置脚本：%s\n' "$DEVICE_PATH/prepare.sh" >&2
+        exit 1
+    fi
+
+    PRODUCT=${2:-lineage_redroid_mali}
+    PRODUCT=${PRODUCT/#lineage_redroid_arm64/lineage_redroid_mali}
+    case "$PRODUCT" in
+        *-*-*) ;;
+        *-*) PRODUCT="${PRODUCT%%-*}-bp1a-${PRODUCT#*-}" ;;
+        *) PRODUCT="$PRODUCT-bp1a-${3:-userdebug}" ;;
+    esac
+
+    cd "$AOSP_PATH" || exit 1
+    bash "$DEVICE_PATH/prepare.sh" "$PRODUCT" || exit 1
+    source build/envsetup.sh || exit 1
+    lunch "$PRODUCT" && m -j"${REDROID_BUILD_JOBS:-8}" systemimage vendorimage
+    exit $?
+fi
+
 PRODUCT=$2
 if [ ! -n "$PRODUCT" ]; then
     PRODUCT=redroid_arm64

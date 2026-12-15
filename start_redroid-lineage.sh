@@ -10,15 +10,15 @@ if [[ ${1:-} == --19.1 ]]; then
         androidboot.redroid_height=1920 androidboot.redroid_width=1080 androidboot.redroid_magisk=0 "$@"
 fi
 
-gpu_mode=${REDROID_GPU_MODE:-guest}
+gpu_mode=${REDROID_GPU_MODE:-auto}
 devices=()
 case "$gpu_mode" in
     guest) ;;
     auto|host)
-        if [[ -d /dev/dri ]]; then
-            devices=(--device /dev/dri)
+        if [[ -c /dev/mali0 ]]; then
+            devices=(--device /dev/mali0)
         elif [[ "$gpu_mode" == host ]]; then
-            printf '未找到 GPU 设备目录 /dev/dri。\n' >&2
+            printf '未找到 GPU 设备 /dev/mali0。\n' >&2
             exit 1
         fi
         ;;

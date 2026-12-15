@@ -1,10 +1,9 @@
 ## LineageOS 22.2（Android 15）
 
-在 Linux 构建主机上先同步基础源码，再构建 arm64 容器的系统和 vendor 分区。构建入口会补拉固定版本的 redroid 依赖，应用 Android 15 容器补丁，默认选择 `lineage_redroid_arm64_panthor-bp1a-userdebug`，将 Mali-G610 的 Mesa 驱动打入 `vendor.img`。
-
+在 Linux 构建主机上先通过 manifest 同步基础源码和固定版本的 redroid 依赖，再构建 arm64 容器的系统和 vendor 分区。构建入口会应用 Android 15 容器补丁，默认构建 `lineage_redroid_mali-bp1a-userdebug`，将 Rockchip 的 ARM 和 ARM64 Mali-G610 预编译库与源码编译的 Gralloc 4.0 一起打入 `vendor.img`。
 ```sh
 ./repo_redroid_lineage-22.2_rk.sh
-./build_lineage_redroid_arm64.sh
+./build_lineage_redroid_22.2_arm64.sh
 ```
 
 第二条命令可直接用于已同步基础源码的工作区。构建并行任务数用 `REDROID_BUILD_JOBS` 设置，默认 8。成功产物位于 `redroid-lineage-22.2/out/target/product/redroid_arm64/`。
@@ -18,35 +17,9 @@
 
 通用入口为 `tar_lineage_redroid_arm64.sh` 和 `build_lineage_redroid_arm64_image.sh`，都接受 `image=镜像名:标签`。例如 `custom-redroid:15` 对应 `custom-redroid-15.tar.xz`，打包脚本默认从 `custom-redroid-15/out/target/product/redroid_arm64/` 读取分区镜像，也可以用 `OUT_DIR` 指向实际构建输出。部署时，将 22.2 导入入口和通用导入脚本放在同一目录。
 
-在支持 Binder 和 BinderFS 的 RK3588 arm64 Linux 宿主导入或加载 `redroid-lineage:22.2` 后，用 `./start_redroid-lineage.sh` 启动容器。默认使用软件渲染，ADB 监听宿主的 `127.0.0.1:5555`。可用 `REDROID_ADB_BIND` 指定监听地址。
+在支持 Binder 和 BinderFS 的 RK3588 arm64 Linux 宿主导入或加载 `redroid-lineage:22.2` 后，用 `./start_redroid-lineage.sh` 启动容器。默认使用 `auto`，检测到 `/dev/mali0` 时选择 Mali，否则使用软件渲染。可用 `REDROID_GPU_MODE=guest` 强制软件渲染。ADB 默认监听 `127.0.0.1:5555`，可用 `REDROID_ADB_BIND` 指定地址。
 
-Mali-G610 硬件渲染需要宿主提供由 Panthor 驱动的 `/dev/dri/renderD*`。22.2 manifest 的 `rk3588-mali` 组包含固定版本的 Android 15 Mesa、libdrm 和 Rockchip Linux 5.10 的 Panthor 回移源码。回移源码位于 `kernel/rockchip/panthor-linux5.10`，供单独移植到宿主内核使用。当前使用 `/dev/mali0` 的主机需要先换用匹配的 Panthor 内核及固件。
-
-产品配置、Redroid 补丁和驱动构建脚本位于 Android 源码树的 `device/redroid-lineage/`。驱动构建需要 Android NDK（含 API 35）、Meson、Ninja、pkg-config、patchelf，以及 Mesa 所需的 Python Mako、Flex、Bison 和 glslangValidator。
-
-同步后的源码树可直接用 Android 构建命令。首次使用时，在源码树中生成 Mesa 预编译库：
-
-```sh
-cd redroid-lineage-22.2
-bash device/redroid-lineage/prepare.sh
-ANDROID_NDK_HOME=/path/to/android-ndk bash device/redroid-lineage/build-panthor.sh
-source build/envsetup.sh
-lunch lineage_redroid_arm64_panthor-bp1a-userdebug
-m -j8 systemimage vendorimage
-```
-
-后续可直接运行 `m`。驱动库生成在 `device/redroid-lineage/prebuilts/panthor/`，清理 `out/` 后仍可复用。更新 Mesa 源码或工具链时重新运行驱动构建脚本。需要构建普通产品时，选择 `lineage_redroid_arm64-bp1a-userdebug`。
-
-也可以在项目根目录从已有的普通容器归档构建带驱动的独立 Docker 镜像：
-
-```sh
-ANDROID_NDK_HOME=/path/to/android-ndk bash redroid-lineage-22.2/device/redroid-lineage/build-panthor.sh
-./build_lineage_redroid_22.2_arm64_image.sh
-docker build --platform linux/arm64 -t redroid-lineage:22.2-panthor redroid-lineage-22.2/device/redroid-lineage/prebuilts/panthor
-REDROID_IMAGE=redroid-lineage:22.2-panthor REDROID_GPU_MODE=auto ./start_redroid-lineage.sh
-```
-
-使用 `auto` 时，容器在找到受支持的 render node 后才启用硬件渲染。容器启动和 GPU 渲染仍需 RK3588 真机验证，Rockchip MPP 硬件编解码 HAL 仍待移植。
+厂商驱动库来自 `vendor/rockchip/common/gpu/MaliG610/lib`。宿主机需提供兼容的 Mali 内核驱动和 DMA heap。启动后用 `adb shell dumpsys SurfaceFlinger | grep GLES` 核对实际渲染器。
 
 19.1 的构建、打包和启动入口可显式传入 `--19.1`。以下为 19.1 的宿主配置和历史部署步骤。
 
