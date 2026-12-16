@@ -17,16 +17,6 @@ fi
 
 ./repo init -u "$manifest_url" -b redroid-lineage-22.2 --git-lfs --no-clone-bundle
 
-# 本仓库维护设备配置，避免同步时被远端同名项目覆盖。
-# 升级旧工作区时解除 repo 创建的 Git 链接，保留设备文件和 Git 元数据。
-device_git=device/redroid-lineage/.git
-if [[ -L "$device_git" && "$(readlink "$device_git")" == ../../.repo/projects/device/redroid-lineage.git ]]; then
-    unlink "$device_git"
-fi
-if [[ -e "$device_git" || -L "$device_git" ]]; then
-    echo "设备目录仍属于独立 Git 工作区，请先检查 $device_git" >&2
-    exit 1
-fi
 install -Dm644 "$script_dir/redroid-22.2-local.xml" .repo/local_manifests/redroid-22.2-local.xml
 
 # 兼容之前已写入中科大镜像地址的本地清单。

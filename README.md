@@ -12,7 +12,7 @@
 ./repo_redroid_lineage-22.2_rk.sh
 ```
 
-默认产品为 `lineage_redroid_mali-bp1a-userdebug`。本仓库维护 `device/redroid-lineage` 下的设备配置。同步脚本安装 `redroid-22.2-local.xml`，排除上游同名设备项目和旧内核回移项目，避免同步时覆盖本地配置。已有旧工作区首次升级时也请用同步脚本更新清单。
+默认产品为 `lineage_redroid_mali-bp1a-userdebug`。设备配置由远程清单 `redroid.xml` 指定，`repo sync` 会将 `device_redroid_lineage` 同步到 `redroid-lineage-22.2/device/redroid-lineage/`。本地清单 `redroid-22.2-local.xml` 仅排除旧内核回移项目。
 
 ```bash
 ./build_lineage_redroid_22.2_arm64.sh

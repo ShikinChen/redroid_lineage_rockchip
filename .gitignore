@@ -1,11 +1,4 @@
 redroid-lineage.tar.xz
 redroid-lineage-22.2.tar.xz
 redroid-lineage-*/
-!redroid-lineage-22.2/
-redroid-lineage-22.2/*
-!redroid-lineage-22.2/device/
-redroid-lineage-22.2/device/*
-!redroid-lineage-22.2/device/redroid-lineage/
-redroid-lineage-22.2/device/redroid-lineage/prebuilts/
 ubuntu-rockchip
-redroid-lineage-22.2/device/redroid-lineage/mali-gralloc/
