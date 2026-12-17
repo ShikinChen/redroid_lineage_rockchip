@@ -69,23 +69,34 @@ docker ps --filter name=redroid-lineage-22.2
 
 | 参数 | 默认值 | 用途 |
 | --- | --- | --- |
-| `REDROID_GPU_MODE` | `auto` | 检测到 `/dev/mali0` 时选择 Mali。设为 `host` 时要求该设备存在，设为 `guest` 时使用软件渲染 |
+| `REDROID_GPU_MODE` | `host` | 要求宿主机提供 `/dev/mali0`。可设为 `auto` 自动检测，或 `guest` 使用软件渲染 |
 | `REDROID_IMAGE` | `redroid-lineage:22.2` | 指定已导入的 Docker 镜像 |
 | `REDROID_ADB_BIND` | `127.0.0.1` | 指定宿主机监听地址，端口为 5555 |
 
-默认分辨率为 1080 × 1920。脚本将 `~/redroid-lineage-22.2-data` 挂载到 `/data`。若此前使用其他启动脚本，先用 `docker inspect` 核对原容器的数据目录和端口。更换镜像或启动参数时，先停止旧容器，再重新运行启动脚本。脚本使用 `--rm`，容器停止后自动删除，挂载的数据目录保留。
+新镜像使用空的 `/data` 启动时，AOSP Provision 自动完成首次设置，直接进入桌面。默认使用简体中文、1080 × 1920、320 DPI 和 Mali 硬件渲染。初始时区为 `Asia/Shanghai`，自动时区开启后可能随网络更新。已有数据保留用户设置。
+
+脚本将 `~/redroid-lineage-22.2-data` 挂载到 `/data`。若此前使用其他启动脚本，先用 `docker inspect` 核对原容器的数据目录和端口。更换镜像或启动参数时，先停止旧容器，再重新运行启动脚本。脚本使用 `--rm`，容器停止后自动删除，挂载的数据目录保留。
 
 ### 4. 连接、投屏与验证（Mac 或 Linux 客户端）
 
 安装 ADB 和 scrcpy 后执行。当前镜像没有 Opus 编码器，scrcpy 5.0.1 已实测可以使用 AAC 同时传输音视频。
 
 ```bash
-adb connect 192.168.120.251:5555
-adb -s 192.168.120.251:5555 shell getprop sys.boot_completed
-scrcpy -s 192.168.120.251:5555 --audio-codec=aac
+(
+    serial=192.168.120.251:5555
+    adb connect "$serial" || exit 1
+    for i in {1..60}; do
+        if [ "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then
+            exec scrcpy -s "$serial" --audio-codec=aac
+        fi
+        sleep 2
+    done
+    echo "等待 Android 开机超时，请检查 ADB 地址和容器日志。" >&2
+    exit 1
+)
 ```
 
-等待 `sys.boot_completed` 返回 `1` 后再启动投屏。只需要画面和控制时使用 `scrcpy -s 192.168.120.251:5555 --no-audio`。
+将 `serial` 改为实际映射的地址和端口。ADB 可能在 Android 输入服务就绪前连通，此时启动 scrcpy 可能在 `KeyCharacterMap.load` 报空指针异常。上面的命令会等待 `sys.boot_completed` 返回 `1` 再投屏。只需要画面和控制时，可将 `--audio-codec=aac` 换成 `--no-audio`。
 
 ```bash
 adb -s 192.168.120.251:5555 shell getprop ro.board.platform

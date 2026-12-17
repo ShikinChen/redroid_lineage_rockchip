@@ -10,7 +10,7 @@ if [[ ${1:-} == --19.1 ]]; then
         androidboot.redroid_height=1920 androidboot.redroid_width=1080 androidboot.redroid_magisk=0 "$@"
 fi
 
-gpu_mode=${REDROID_GPU_MODE:-auto}
+gpu_mode=${REDROID_GPU_MODE:-host}
 devices=()
 case "$gpu_mode" in
     guest) ;;
@@ -32,4 +32,4 @@ exec docker run -itd --privileged --name redroid-lineage-22.2 --rm \
     "${devices[@]}" -v "$HOME/redroid-lineage-22.2-data:/data" \
     -p "${REDROID_ADB_BIND:-127.0.0.1}:5555:5555" "${REDROID_IMAGE:-redroid-lineage:22.2}" \
     "androidboot.redroid_gpu_mode=$gpu_mode" \
-    androidboot.redroid_height=1920 androidboot.redroid_width=1080 "$@"
+    androidboot.redroid_height=1920 androidboot.redroid_width=1080 androidboot.redroid_dpi=320 "$@"
