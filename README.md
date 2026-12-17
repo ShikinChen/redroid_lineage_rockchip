@@ -2,7 +2,7 @@
 
 ## LineageOS 22.2（Android 15，RK3588）
 
-编译和打包在 Linux 构建机上完成，Docker 容器运行在 ARM64 开发板上。已有 Mali 版归档可直接从第 2 步开始；已有运行中的容器可跳到第 4 步。
+编译和打包在 Linux 构建机上完成，Docker 容器运行在 ARM64 开发板上。已有镜像归档可直接从第 2 步开始；已有运行中的容器可跳到第 4 步。
 
 ### 1. 同步源码并编译（Linux 构建机）
 
@@ -12,25 +12,15 @@
 ./repo_redroid_lineage-22.2_rk.sh
 ```
 
-默认产品为 `lineage_redroid_mali-bp1a-userdebug`。设备配置由远程清单 `redroid.xml` 指定，`repo sync` 会将 `device_redroid_lineage` 同步到 `redroid-lineage-22.2/device/redroid-lineage/`。本地清单 `redroid-22.2-local.xml` 仅排除旧内核回移项目。
+设备配置由远程清单 `redroid.xml` 指定，`repo sync` 会将 `device_redroid_lineage` 同步到 `redroid-lineage-22.2/device/redroid-lineage/`。本地清单 `redroid-22.2-local.xml` 仅排除旧内核回移项目。
 
 ```bash
 ./build_lineage_redroid_22.2_arm64.sh
 ```
 
-构建脚本自动应用 RK3588 平台、GPU 初始化和版本号补丁，并从 `hardware/rockchip` 准备 Gralloc 4 源码。生成的 `device/redroid-lineage/mali-gralloc/` 目录由脚本管理。LineageOS 显示版本以 `-redroid` 结尾。
-
 通用入口 `./build_lineage_redroid_arm64.sh` 默认也构建 22.2。并行任务默认 8 个，可用 `REDROID_BUILD_JOBS=4` 调低。成功后，`redroid-lineage-22.2/out/target/product/redroid_arm64/` 下会生成 `system.img` 和 `vendor.img`。
 
-Mali 版使用 `vendor/rockchip/common/gpu/MaliG610/lib` 下的 32 位和 64 位 Android 驱动库，配合源码编译的 Gralloc 4。打包前核对平台和驱动文件。
-
-```bash
-out=redroid-lineage-22.2/out/target/product/redroid_arm64
-grep -x 'ro.board.platform=rk3588' "$out/vendor/build.prop"
-ls "$out"/vendor/{lib,lib64}/{egl/libGLES_mali.so,hw/vulkan.mali.so}
-```
-
-确认平台和文件均正确后再打包。脚本通过 `sudo` 只读挂载两个分区，生成 `redroid-lineage-22.2.tar.xz`。
+编译成功后运行打包脚本。脚本通过 `sudo` 只读挂载两个分区，生成 `redroid-lineage-22.2.tar.xz`。
 
 ```bash
 ./tar_lineage_redroid_22.2_arm64.sh
@@ -47,11 +37,10 @@ scp redroid-lineage-22.2.tar.xz \
   start_redroid-lineage.sh user@192.168.120.251:~/
 ```
 
-在开发板上执行。宿主机需要 Docker、xz、Binder 和 BinderFS。Mali 硬件渲染还需要与 Android 驱动库兼容的内核驱动及 DMA heap。
+在开发板上执行。宿主机需要 Docker、xz、Binder 和 BinderFS。
 
 ```bash
 cd ~
-ls -l /dev/mali0 /dev/dma_heap/
 ./build_lineage_redroid_22.2_arm64_image.sh
 docker image inspect redroid-lineage:22.2 --format '{{.Os}}/{{.Architecture}}'
 ```
@@ -70,7 +59,6 @@ docker ps --filter name=redroid-lineage-22.2
 | 参数 | 默认值 | 用途 |
 | --- | --- | --- |
 | `REDROID_SETUP_WIZARD` | `0` | 首次启动时，`0` 自动完成设置，`1` 显示 LineageSetupWizard |
-| `REDROID_GPU_MODE` | `host` | 要求宿主机提供 `/dev/mali0`。可设为 `auto` 自动检测，或 `guest` 使用软件渲染 |
 | `REDROID_IMAGE` | `redroid-lineage:22.2` | 指定已导入的 Docker 镜像 |
 | `REDROID_ADB_BIND` | `127.0.0.1` | 指定宿主机监听地址，端口为 5555 |
 
@@ -82,7 +70,7 @@ REDROID_SETUP_WIZARD=1 REDROID_ADB_BIND=192.168.120.251 ./start_redroid-lineage.
 
 直接使用 Docker 时，在镜像名后添加 `androidboot.redroid_setup_wizard=1`。脚本也接受该参数，优先于环境变量。开关仅影响尚未完成设置的主用户。复用已完成设置的 `/data` 不会重新显示向导。
 
-默认使用简体中文、1080 × 1920、320 DPI 和 Mali 硬件渲染。初始时区为 `Asia/Shanghai`，自动时区开启后可能随网络更新。已有数据保留用户设置。
+默认语言为简体中文，分辨率为 1080 × 1920，显示密度为 320 DPI。初始时区为 `Asia/Shanghai`，自动时区开启后可能随网络更新。已有数据保留用户设置。
 
 脚本将 `~/redroid-lineage-22.2-data` 挂载到 `/data`。若此前使用其他启动脚本，先用 `docker inspect` 核对原容器的数据目录和端口。更换镜像或启动参数时，先停止旧容器，再重新运行启动脚本。脚本使用 `--rm`，容器停止后自动删除，挂载的数据目录保留。
 
@@ -109,13 +97,12 @@ REDROID_SETUP_WIZARD=1 REDROID_ADB_BIND=192.168.120.251 ./start_redroid-lineage.
 
 ```bash
 adb -s 192.168.120.251:5555 shell getprop ro.board.platform
-adb -s 192.168.120.251:5555 shell dumpsys SurfaceFlinger | grep GLES
 ```
 
-在 Orange Pi 5 Max 上实测平台为 `rk3588`，硬件渲染输出包含 `GLES: ARM, Mali-G610, OpenGL ES 3.2`。若出现 `SwiftShader`，当前使用软件渲染。Mac 端的 Metal 和 VideoToolbox 日志只能说明客户端使用的渲染与解码方式。
+在 Orange Pi 5 Max 上，预期输出为 `rk3588`。
 
 ### 5. 常见问题
 
-- **ADB 已连接但黑屏**：执行 `adb -s 192.168.120.251:5555 logcat -b crash -d | tail -100`。若 Gralloc 报 `unexpected 'value' : 0` 且平台属性为空，检查 Mali 产品的 `BoardConfig.mk` 是否设置 `TARGET_BOARD_PLATFORM := rk3588`，修正后重新编译、打包和部署。
+- **ADB 已连接但黑屏**：执行 `adb -s 192.168.120.251:5555 logcat -b crash -d | tail -100`，查看系统崩溃日志。
 - **提示连接互联网但浏览器无法解析域名**：先用 `adb -s 192.168.120.251:5555 shell curl -I https://www.baidu.com/` 测试。若命令行能访问，检查「设置 → 应用 → 浏览器 → WLAN 流量用量 → 允许网络访问」。
 - **投屏报 Opus 初始化失败**：使用上面的 AAC 命令。可通过 `scrcpy -s 192.168.120.251:5555 --list-encoders` 查看可用编码器。
