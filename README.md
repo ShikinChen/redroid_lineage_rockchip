@@ -1,209 +1,108 @@
-### 基于 lineage-19.1 结合[redroid](https://github.com/redroid-rockchip)和[remote-android](https://github.com/remote-android)进行移植到香橙派 Pi 5 Max,理论上只要是 rk3588 芯片的板子都可以运行
+# 在 Orange Pi 5 Max 上运行 LineageOS redroid
 
-### 开发环境
+## LineageOS 22.2（Android 15，RK3588）
 
-| 系统         | Ubuntu-22.04.6-LTS                                                                         |
-| :----------- | :----------------------------------------------------------------------------------------- |
-| android 版本 | [lineage-19.1(android-12.1.0_r22)](https://github.com/LineageOS/android/tree/lineage-19.1) |
-| 硬件         | 香橙派 Pi 5 Max                                                                            |
+编译和打包在 Linux 构建机上完成，Docker 容器运行在 ARM64 开发板上。已有镜像归档可直接从第 2 步开始；已有运行中的容器可跳到第 4 步。
 
-### 配置板子
+### 1. 同步源码并编译（Linux 构建机）
 
-#### [按照官方的官方工具和用户手册](http://www.orangepi.cn/html/hardWare/computerAndMicrocontrollers/service-and-support/Orange-pi-5.html)烧录[Ubuntu-22.04](https://joshua-riek.github.io/ubuntu-rockchip-download/boards/orangepi-5-max.html)
+在项目根目录执行。首次同步需要 Git、Git LFS 和可用的 Android 构建环境。已有源码且只需增量编译时，跳过同步。
 
-#### 基本配置
-
-```shell
-sudo apt update
-sudo apt install -y vim curl htop net-tools lrzsz git
+```bash
+./repo_redroid_lineage-22.2_rk.sh
 ```
 
-#### 配置 ssh 和 ftp(可选)
+设备配置由远程清单 `redroid.xml` 指定，`repo sync` 会将 `device_redroid_lineage` 同步到 `redroid-lineage-22.2/device/redroid-lineage/`。本地清单 `redroid-22.2-local.xml` 仅排除旧内核回移项目。
 
-##### 修改 root 密码
-
-```shell
- sudo passwd root
+```bash
+./build_lineage_redroid_22.2_arm64.sh
 ```
 
-##### 配置 ssh
+通用入口 `./build_lineage_redroid_arm64.sh` 默认也构建 22.2。并行任务默认 8 个，可用 `REDROID_BUILD_JOBS=4` 调低。成功后，`redroid-lineage-22.2/out/target/product/redroid_arm64/` 下会生成 `system.img` 和 `vendor.img`。
 
-```shell
-sudo apt install -y openssh-server && \
-sudo service ssh start
+编译成功后运行打包脚本。脚本通过 `sudo` 只读挂载两个分区，生成 `redroid-lineage-22.2.tar.xz`。
+
+```bash
+./tar_lineage_redroid_22.2_arm64.sh
 ```
 
-##### 配置 ftp
+### 2. 传输并导入镜像
 
-安装 vsftpd
+将示例中的用户名和 `192.168.120.251` 换成开发板的实际账号和局域网地址。在构建机项目根目录上传归档和三个脚本，两个导入脚本需要放在同一目录。
 
-```shell
-sudo apt install vsftpd -y
+```bash
+scp redroid-lineage-22.2.tar.xz \
+  build_lineage_redroid_22.2_arm64_image.sh \
+  build_lineage_redroid_arm64_image.sh \
+  start_redroid-lineage.sh user@192.168.120.251:~/
 ```
 
-配置 ftp
+在开发板上执行。宿主机需要 Docker、xz、Binder 和 BinderFS。
 
-```shell
-sudo vim /etc/vsftpd.conf
+```bash
+cd ~
+./build_lineage_redroid_22.2_arm64_image.sh
+docker image inspect redroid-lineage:22.2 --format '{{.Os}}/{{.Architecture}}'
 ```
 
-修改为下面配置
+预期架构为 `linux/arm64`。自定义镜像名时，通用打包和导入脚本都接受 `image=镜像名:标签`。例如 `custom-redroid:15` 对应 `custom-redroid-15.tar.xz`，打包时可用绝对路径 `OUT_DIR` 指向实际的 Android 构建输出目录。
 
-```shell
-#是否允许本地用户访问
-local_enable=YES
-#设置本地用户所上传文件的默认权限掩码值（反掩码）
-local_umask=022
-write_enable=YES
+### 3. 启动容器（开发板）
+
+从另一台电脑连接时，将 ADB 绑定到开发板的局域网地址。仅在开发板本机使用 ADB 时，省略 `REDROID_ADB_BIND`，默认监听 `127.0.0.1:5555`。
+
+```bash
+REDROID_ADB_BIND=192.168.120.251 ./start_redroid-lineage.sh
+docker ps --filter name=redroid-lineage-22.2
 ```
 
-启动服务
+| 参数 | 默认值 | 用途 |
+| --- | --- | --- |
+| `REDROID_SETUP_WIZARD` | `0` | 首次启动时，`0` 自动完成设置，`1` 显示 LineageSetupWizard |
+| `REDROID_IMAGE` | `redroid-lineage:22.2` | 指定已导入的 Docker 镜像 |
+| `REDROID_ADB_BIND` | `127.0.0.1` | 指定宿主机监听地址，端口为 5555 |
 
-```shell
-sudo systemctl start vsftpd
+使用包含向导开关的新镜像时，默认跳过首次设置，直接进入桌面。若要手动完成首次设置，在使用新数据目录时执行以下命令。
+
+```bash
+REDROID_SETUP_WIZARD=1 REDROID_ADB_BIND=192.168.120.251 ./start_redroid-lineage.sh
 ```
 
-### 在电脑端编译板子 Linux 内核
+直接使用 Docker 时，在镜像名后添加 `androidboot.redroid_setup_wizard=1`。脚本也接受该参数，优先于环境变量。开关仅影响尚未完成设置的主用户。复用已完成设置的 `/data` 不会重新显示向导。
 
-#### 安装 docker
+默认语言为简体中文，分辨率为 1080 × 1920，显示密度为 320 DPI。初始时区为 `Asia/Shanghai`，自动时区开启后可能随网络更新。已有数据保留用户设置。
 
-```shell
-curl -fsSL https://get.docker.com | bash
+脚本将 `~/redroid-lineage-22.2-data` 挂载到 `/data`。若此前使用其他启动脚本，先用 `docker inspect` 核对原容器的数据目录和端口。更换镜像或启动参数时，先停止旧容器，再重新运行启动脚本。脚本使用 `--rm`，容器停止后自动删除，挂载的数据目录保留。
+
+### 4. 连接、投屏与验证（Mac 或 Linux 客户端）
+
+安装 ADB 和 scrcpy 后执行。当前镜像没有 Opus 编码器，scrcpy 5.0.1 已实测可以使用 AAC 同时传输音视频。
+
+```bash
+(
+    serial=192.168.120.251:5555
+    adb connect "$serial" || exit 1
+    for i in {1..60}; do
+        if [ "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then
+            exec scrcpy -s "$serial" --audio-codec=aac
+        fi
+        sleep 2
+    done
+    echo "等待 Android 开机超时，请检查 ADB 地址和容器日志。" >&2
+    exit 1
+)
 ```
 
-免去使用 root 权限使用 docker
+将 `serial` 改为实际映射的地址和端口。ADB 可能在 Android 输入服务就绪前连通，此时启动 scrcpy 可能在 `KeyCharacterMap.load` 报空指针异常。上面的命令会等待 `sys.boot_completed` 返回 `1` 再投屏。只需要画面和控制时，可将 `--audio-codec=aac` 换成 `--no-audio`。
 
-```shell
-sudo groupadd docker
-sudo usermod -aG docker $USER
+```bash
+adb -s 192.168.120.251:5555 shell getprop ro.board.platform
 ```
 
-在 linux_config 目录下,构建编译使用的 docker 镜像
+在 Orange Pi 5 Max 上，预期输出为 `rk3588`。
 
-```shell
-cd linux_config
-./build_image.sh
-```
+### 5. 常见问题
 
-#### 拉取内核源码
-
-```shell
-git clone https://github.com/Joshua-Riek/ubuntu-rockchip
-cd ubuntu-rockchip
-mkdir build/&&cd build
-git clone https://github.com/Joshua-Riek/linux-rockchip -b jammy
-```
-
-把在 ubuntu-rockchip/scripts/build-kernel.sh 把下面注释,以免重新下载内核源码
-
-```shell
-if ! git -C linux-rockchip pull; then
-    git clone --progress -b "${KERNEL_BRANCH}" "${KERNEL_REPO}" linux-rockchip --depth=2
-fi
-```
-
-```shell
-git checkout "${KERNEL_BRANCH}"
-```
-
-初始化内核配置
-
-```shell
-cd ../..
-./init_linux.sh
-
-```
-
-#### 在 docker 容器进行编译
-
-启动容器
-
-```shell
-./ubuntu_rockchip_build.sh
-```
-
-进行编译
-
-```shell
-./build.sh --board=orangepi-5-max --suite=jammy --flavor=desktop --kernel-only
-```
-
-会提示是否增加 debug 相关配置,一直按回车就行<br/>
-
-编译完成后将 linux_config/ubuntu-rockchip/build/目录下的 deb 文件上传到板子并且进行安装
-
-```shell
-sudo dpkg -i *.deb
-sudo reboot
-```
-
-如果是已经安装的则从/proc/config.gz 里查看,确定内核是否更新成功
-
-```shell
-zcat /proc/config.gz | grep CONFIG_MAC80211_HWSIM
-```
-
-### 在电脑端配置编译环境
-
-```shell
-sudo apt install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip fontconfig
-```
-
-### 脚本授权
-
-```shell
-sudo chmod +x ./*.sh
-```
-
-### 拉取 android 源码
-
-```shell
-./repo_redroid_lineage-19.1_rk.sh
-```
-
-### 编译
-
-```shell
-./build_lineage_redroid_arm64.sh
-```
-
-### 将 system 和 vendor 镜像进行打包 redroid-lineage.tar.xz
-
-```shell
-./tar_lineage_redroid_arm64.sh
-```
-
-### 在板子进行安装 docker
-
-```shell
-curl -fsSL https://get.docker.com | bash
-```
-
-免去使用 root 权限使用 docker
-
-```shell
-sudo groupadd docker
-sudo usermod -aG docker $USER
-```
-
-### 将 redroid-lineage.tar.xz build_lineage_redroid_arm64_image.sh 和 start_redroid-lineage.sh 上传到板子
-
-将 redroid-lineage.tar.xz 进行导入镜像
-
-```shell
-./build_lineage_redroid_arm64_image.sh
-```
-
-运行云 android 容器
-
-```shell
-./start_redroid-lineage.sh
-```
-
-### 在配置好 adb 的电脑,使用 adb 进行连接,192.168.3.125 是板子 ip,需要改为实际板子的 ip
-
-```shell
-adb connect 192.168.3.125:5555
-```
-
-### 然后使用 scrcpy 进行远程
+- **ADB 已连接但黑屏**：执行 `adb -s 192.168.120.251:5555 logcat -b crash -d | tail -100`，查看系统崩溃日志。
+- **提示连接互联网但浏览器无法解析域名**：先用 `adb -s 192.168.120.251:5555 shell curl -I https://www.baidu.com/` 测试。若命令行能访问，检查「设置 → 应用 → 浏览器 → WLAN 流量用量 → 允许网络访问」。
+- **投屏报 Opus 初始化失败**：使用上面的 AAC 命令。可通过 `scrcpy -s 192.168.120.251:5555 --list-encoders` 查看可用编码器。
