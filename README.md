@@ -4,6 +4,66 @@
 
 编译和打包在 Linux 构建机上完成，Docker 容器运行在 ARM64 开发板上。已有镜像归档可直接从第 2 步开始；已有运行中的容器可跳到第 4 步。
 
+### 配置板子
+
+#### 烧录 Ubuntu 22.04
+
+使用[官方工具和用户手册](http://www.orangepi.cn/html/hardWare/computerAndMicrocontrollers/service-and-support/Orange-pi-5.html)，为 Orange Pi 5 Max 烧录 [Ubuntu 22.04](https://joshua-riek.github.io/ubuntu-rockchip-download/boards/orangepi-5-max.html)。
+
+#### 基本配置
+
+```shell
+sudo apt update
+sudo apt install -y vim curl htop net-tools lrzsz git
+```
+
+#### 配置 SSH 和 FTP（可选）
+
+后续的 `scp` 上传步骤只需启用 SSH。使用普通用户上传时，可以跳过修改 root 密码和配置 FTP。
+
+##### 修改 root 密码
+
+```shell
+sudo passwd root
+```
+
+##### 配置 SSH
+
+```shell
+sudo apt install -y openssh-server && \
+sudo service ssh start
+```
+
+##### 配置 FTP
+
+安装 vsftpd
+
+```shell
+sudo apt install vsftpd -y
+```
+
+配置 FTP
+
+```shell
+sudo vim /etc/vsftpd.conf
+```
+
+在配置文件中设置以下选项，保留其他配置。
+
+```shell
+# 允许本地用户访问
+local_enable=YES
+# 设置上传文件的默认权限掩码
+local_umask=022
+write_enable=YES
+```
+
+启动服务
+
+```shell
+sudo systemctl start vsftpd
+```
+
 ### 1. 同步源码并编译（Linux 构建机）
 
 在项目根目录执行。首次同步需要 Git、Git LFS 和可用的 Android 构建环境。已有源码且只需增量编译时，跳过同步。
