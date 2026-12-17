@@ -11,6 +11,18 @@ if [[ ${1:-} == --19.1 ]]; then
 fi
 
 gpu_mode=${REDROID_GPU_MODE:-host}
+setup_wizard=${REDROID_SETUP_WIZARD:-0}
+extra_args=()
+for arg in "$@"; do
+    case "$arg" in
+        androidboot.redroid_setup_wizard=*) setup_wizard=${arg#*=} ;;
+        *) extra_args+=("$arg") ;;
+    esac
+done
+case "$setup_wizard" in
+    0|1) ;;
+    *) echo 'REDROID_SETUP_WIZARD 必须为 0 或 1。' >&2; exit 1 ;;
+esac
 devices=()
 case "$gpu_mode" in
     guest) ;;
@@ -32,4 +44,5 @@ exec docker run -itd --privileged --name redroid-lineage-22.2 --rm \
     "${devices[@]}" -v "$HOME/redroid-lineage-22.2-data:/data" \
     -p "${REDROID_ADB_BIND:-127.0.0.1}:5555:5555" "${REDROID_IMAGE:-redroid-lineage:22.2}" \
     "androidboot.redroid_gpu_mode=$gpu_mode" \
-    androidboot.redroid_height=1920 androidboot.redroid_width=1080 androidboot.redroid_dpi=320 "$@"
+    "androidboot.redroid_setup_wizard=$setup_wizard" \
+    androidboot.redroid_height=1920 androidboot.redroid_width=1080 androidboot.redroid_dpi=320 "${extra_args[@]}"

@@ -69,11 +69,20 @@ docker ps --filter name=redroid-lineage-22.2
 
 | 参数 | 默认值 | 用途 |
 | --- | --- | --- |
+| `REDROID_SETUP_WIZARD` | `0` | 首次启动时，`0` 自动完成设置，`1` 显示 LineageSetupWizard |
 | `REDROID_GPU_MODE` | `host` | 要求宿主机提供 `/dev/mali0`。可设为 `auto` 自动检测，或 `guest` 使用软件渲染 |
 | `REDROID_IMAGE` | `redroid-lineage:22.2` | 指定已导入的 Docker 镜像 |
 | `REDROID_ADB_BIND` | `127.0.0.1` | 指定宿主机监听地址，端口为 5555 |
 
-新镜像使用空的 `/data` 启动时，AOSP Provision 自动完成首次设置，直接进入桌面。默认使用简体中文、1080 × 1920、320 DPI 和 Mali 硬件渲染。初始时区为 `Asia/Shanghai`，自动时区开启后可能随网络更新。已有数据保留用户设置。
+使用包含向导开关的新镜像时，默认跳过首次设置，直接进入桌面。若要手动完成首次设置，在使用新数据目录时执行以下命令。
+
+```bash
+REDROID_SETUP_WIZARD=1 REDROID_ADB_BIND=192.168.120.251 ./start_redroid-lineage.sh
+```
+
+直接使用 Docker 时，在镜像名后添加 `androidboot.redroid_setup_wizard=1`。脚本也接受该参数，优先于环境变量。开关仅影响尚未完成设置的主用户。复用已完成设置的 `/data` 不会重新显示向导。
+
+默认使用简体中文、1080 × 1920、320 DPI 和 Mali 硬件渲染。初始时区为 `Asia/Shanghai`，自动时区开启后可能随网络更新。已有数据保留用户设置。
 
 脚本将 `~/redroid-lineage-22.2-data` 挂载到 `/data`。若此前使用其他启动脚本，先用 `docker inspect` 核对原容器的数据目录和端口。更换镜像或启动参数时，先停止旧容器，再重新运行启动脚本。脚本使用 `--rm`，容器停止后自动删除，挂载的数据目录保留。
 
